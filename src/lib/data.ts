@@ -7,6 +7,7 @@ import { buildPortfolio, scopePortfolio, type Holding, type RawPortfolio } from 
 import { isStalePrice, possibleCorporateAction } from "./price-rules";
 import { todayISO } from "./dates";
 import { useAppState } from "./app-state";
+import type { Metal } from "./metals";
 import { countGrant, unvestedByQuarter, type VestState } from "./rsu";
 
 async function must<T>(p: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
@@ -64,6 +65,30 @@ async function equityRows(positions: Tables<"equity_holdings">[], today: string)
       },
     ];
   }) as unknown as Holding[];
+}
+
+export interface MetalRate {
+  price: number;
+  date: string;
+  source: string;
+}
+export type MetalRates = Record<Metal, MetalRate | null>;
+
+/** Latest India rate per gram of the pure metal, for gold and silver. */
+export async function loadMetalRates(): Promise<MetalRates> {
+  const out: MetalRates = { gold: null, silver: null };
+  for (const m of ["gold", "silver"] as const) {
+    const { data } = await supabase.from("commodity_prices").select("price, price_date, source").eq("symbol", m === "gold" ? "GOLD_INR_G" : "SILVER_INR_G").order("price_date", { ascending: false }).limit(1).maybeSingle();
+    if (data) out[m] = { price: Number(data.price), date: data.price_date, source: data.source };
+  }
+  return out;
+}
+
+function withMetal(h: Tables<"holdings">, rates: MetalRates, today: string): Holding {
+  const m = h.category === "gold" ? "gold" : h.category === "silver" ? "silver" : null;
+  if (!m || !(Number(h.quantity) > 0)) return h as Holding;
+  const r = rates[m];
+  return { ...h, metal: { grams: Number(h.quantity), fineness: h.purity_fineness != null ? Number(h.purity_fineness) : null, pricePerGram: r?.price ?? null, priceDate: r?.date ?? null, source: r?.source ?? null, stale: r ? isStalePrice(r.date, today) : true } } as Holding;
 }
 
 /** Turns RSU grants into holding-shaped rows: delivered plus estimated shares count, unvested shares are carried alongside. */
@@ -154,7 +179,8 @@ export const portfolioQuery = queryOptions({
     }));
     const repByHolding = new Map<string, Tables<"receivable_repayments">[]>();
     for (const r of repayments as Tables<"receivable_repayments">[]) repByHolding.set(r.holding_id, [...(repByHolding.get(r.holding_id) ?? []), r]);
-    const withRepayments = (holdingRows as Tables<"holdings">[]).map((h) => (h.category === "receivable" ? { ...h, repayments: repByHolding.get(h.id) ?? [] } : h));
+    const metalRates = await loadMetalRates();
+    const withRepayments = (holdingRows as Tables<"holdings">[]).map((h) => (h.category === "receivable" ? { ...h, repayments: repByHolding.get(h.id) ?? [] } : withMetal(h, metalRates, todayISO())));
     const holdings = [...withRepayments, ...(await equityRows(positions as Tables<"equity_holdings">[], todayISO())), ...(await rsuRows(rsuGrants as Tables<"rsu_grants">[], rsuVests as Tables<"rsu_vests">[], todayISO()))] as Holding[];
     return { profiles, holdings, installments, loans, loanEvents, policies } as RawPortfolio;
   },

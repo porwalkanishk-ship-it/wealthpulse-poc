@@ -10,6 +10,8 @@ import { useMoney } from "@/lib/use-money";
 import { getLatestNav, searchSchemes } from "@/lib/market.functions";
 import { todayISO } from "@/lib/dates";
 
+import { useMetalRates, useSetMetalRate, rateNote } from "../MetalRates";
+import { metalValue, PURITIES } from "@/lib/metals";
 import { CATEGORY_LABEL, FINANCIAL, TANGIBLE, type Category } from "@/lib/portfolio";
 import { cn } from "@/lib/utils";
 import { Btn, Field, Modal, SectionTitle, SelectInput, TextInput } from "../ui";
@@ -47,6 +49,10 @@ function defaultsFor(cat: Category): Form {
       return { ...base, quantity: "", unvested_quantity: "", unit_price: "", price_currency: "USD", subtitle: "Vested" };
     case "mutual_fund":
       return { ...base, folio: "", units: "", scheme_code: "", sip_amount: "", sip_day: "5" };
+    case "gold":
+      return { ...base, subtitle: "Physical gold", mode: "grams", quantity: "", purity_fineness: "916", rate_today: "" };
+    case "silver":
+      return { ...base, subtitle: "Physical silver", mode: "grams", quantity: "", purity_fineness: "999", rate_today: "" };
     case "receivable":
       return { ...base, subtitle: "Private receivable", interest_type: "simple", compounding_frequency: "annual" };
     case "life_policy":
@@ -62,6 +68,8 @@ export function AssetModal({ holdingId, category, onClose, onSaved }: Props) {
   const { portfolio } = usePortfolio();
   const { full } = useMoney();
   const invalidate = useInvalidatePortfolio();
+  const { data: rates } = useMetalRates();
+  const setRate = useSetMetalRate();
   const defaultOwner = useDefaultOwner();
   const existing = holdingId ? portfolio?.holdings.find((h) => h.id === holdingId) : undefined;
   const [cat, setCat] = useState<Category | null>(existing ? existing.cat : (category ?? null));
@@ -91,6 +99,9 @@ export function AssetModal({ holdingId, category, onClose, onSaved }: Props) {
       unit_price: numStr(existing.unit_price),
       price_currency: existing.price_currency,
       linked_loan_id: existing.linked_loan_id ?? "",
+      mode: ["gold", "silver"].includes(existing.cat) && Number(existing.quantity) > 0 ? "grams" : "value",
+      purity_fineness: existing.purity_fineness != null ? String(Number(existing.purity_fineness)) : existing.cat === "silver" ? "999" : "916",
+      rate_today: "",
       interest_type: existing.interest_type ?? "simple",
       compounding_frequency: existing.compounding_frequency ?? "annual",
     };
@@ -117,7 +128,9 @@ export function AssetModal({ holdingId, category, onClose, onSaved }: Props) {
     if (!cat) return e;
     if (!f("name").trim()) e["name"] = cat === "mutual_fund" ? "Pick a scheme" : "Give it a name";
     if (f("name").length > 120) e["name"] = "Keep it under 120 characters";
-    const needsAmount = !["mutual_fund", "rsu"].includes(cat);
+    const metalGrams = (cat === "gold" || cat === "silver") && f("mode") === "grams";
+    if (metalGrams && !(toNum(f("quantity")) > 0)) e["quantity"] = "Enter the weight in grams";
+    const needsAmount = !["mutual_fund", "rsu"].includes(cat) && !metalGrams;
     if (needsAmount && !MONEY(f("amount"))) e["amount"] = "Enter an amount";
     if (cat === "mutual_fund" && !(toNum(f("units")) >= 0)) e["units"] = "Enter units held";
     if (cat === "rsu") {
@@ -184,6 +197,19 @@ export function AssetModal({ holdingId, category, onClose, onSaved }: Props) {
           const nav = f("scheme_code") ? await getNav({ data: { code: f("scheme_code") } }).catch(() => null) : null;
           Object.assign(row, { nav: nav?.nav ?? null, prev_nav: nav?.prevNav ?? null, nav_date: nav?.date ?? null });
         }
+      }
+      if ((cat === "gold" || cat === "silver") && f("mode") === "grams") {
+        // Grams are valued at the latest India rate. A rate typed here is saved first, so the value is right immediately.
+        const typed = toNum(f("rate_today"));
+        let price = rates?.[cat]?.price ?? null;
+        if (typed > 0) {
+          await setRate(cat, typed);
+          price = typed;
+        }
+        const fineness = toNum(f("purity_fineness")) || 999;
+        Object.assign(row, { quantity: toNum(f("quantity")), purity_fineness: fineness, unit_price: null, amount: price ? metalValue(toNum(f("quantity")), fineness, price) : 0, as_of: todayISO() });
+      } else if (cat === "gold" || cat === "silver") {
+        Object.assign(row, { quantity: null, purity_fineness: null });
       }
       const { error } = existing
         ? await supabase.from("holdings").update(row).eq("id", existing.id)
@@ -288,7 +314,7 @@ export function AssetModal({ holdingId, category, onClose, onSaved }: Props) {
               <TextInput value={f("folio")} onChange={set("folio")} placeholder="10293847/22" maxLength={40} />
             </Field>
           )}
-          <CategoryFields cat={cat} f={f} set={set} errors={errors} loans={portfolio?.loans ?? []} />
+          <CategoryFields cat={cat} f={f} set={set} errors={errors} loans={portfolio?.loans ?? []} rates={rates ?? null} />
           {cat === "receivable" && existing ? <RepaymentsPanel holdingId={existing.id} repayments={existing.repayments ?? []} onChanged={() => void invalidate()} /> : null}
           {existing ? (
             <div className="sm:col-span-2 rounded-[5px] border border-line bg-ink px-3 py-2.5 flex items-center justify-between">
@@ -362,7 +388,8 @@ function placeholderName(cat: Category) {
     fd: "SBI FD",
     life_policy: "LIC Jeevan Anand 388991734",
     real_estate: "3BHK Flat, Gurugram",
-    gold: "Sovereign Gold Bonds",
+    gold: "Gold jewellery",
+    silver: "Silver coins",
     cash: "HDFC Salary",
     vehicle: "Car",
     private_equity: "Unlisted shares",
@@ -377,7 +404,9 @@ function CategoryFields({
   set,
   errors,
   loans,
+  rates,
 }: {
+  rates: import("@/lib/data").MetalRates | null;
   cat: Category;
   f: (k: string) => string;
   set: (k: string) => (e: { target: { value: string } }) => void;
@@ -395,6 +424,43 @@ function CategoryFields({
     </Field>
   );
   switch (cat) {
+    case "gold":
+    case "silver": {
+      const metal = cat;
+      const rate = rates?.[metal] ?? null;
+      return (
+        <>
+          <Field label="How do you want to enter it?">
+            <SelectInput value={f("mode")} onChange={set("mode")}>
+              <option value="grams">Weight in grams (valued at today's rate)</option>
+              <option value="value">A fixed value I type in (for example Sovereign Gold Bonds)</option>
+            </SelectInput>
+          </Field>
+          {f("mode") === "grams" ? (
+            <>
+              {money("quantity", "Weight (grams)", "Total weight of the metal, not including stones")}
+              <Field label="Purity">
+                <SelectInput value={f("purity_fineness")} onChange={set("purity_fineness")}>
+                  {PURITIES[metal].map((p) => (
+                    <option key={p.fineness} value={String(p.fineness)}>
+                      {p.label}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label={`Today's ${metal === "gold" ? "24K gold" : "999 silver"} rate (₹ per gram)`} hint={rate ? `Current: ₹${rate.price.toLocaleString("en-IN", { maximumFractionDigits: 2 })} · ${rateNote(rate)}. Leave blank to keep it.` : "No rate saved yet. Enter today's India rate."}>
+                <TextInput inputMode="decimal" value={f("rate_today")} onChange={set("rate_today")} placeholder={rate ? String(rate.price) : "0"} />
+              </Field>
+            </>
+          ) : (
+            <>
+              {money("amount", "Value (₹)")}
+              {date("as_of", "Value as of")}
+            </>
+          )}
+        </>
+      );
+    }
     case "mutual_fund":
       return (
         <>

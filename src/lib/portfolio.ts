@@ -1,3 +1,4 @@
+import { metalValue } from "./metals";
 import { receivableState, type Compounding } from "./receivable";
 import type { Tables } from "@/integrations/supabase/types";
 import { addMonths, daysBetween, monthsBetween, yearsBetween } from "./dates";
@@ -44,7 +45,17 @@ export interface RsuMeta {
   dueVests: number;
 }
 export type ReceivableRepaymentRow = Tables<"receivable_repayments">;
-export type Holding = Tables<"holdings"> & { equity?: EquityMeta; rsu?: RsuMeta; repayments?: ReceivableRepaymentRow[] };
+/** Gold or silver held as grams, valued at the latest India rate per gram of the pure metal. */
+export interface MetalMeta {
+  grams: number;
+  fineness: number | null;
+  /** Rupees per gram of 999 metal, or null when no rate has been recorded yet. */
+  pricePerGram: number | null;
+  priceDate: string | null;
+  source: string | null;
+  stale: boolean;
+}
+export type Holding = Tables<"holdings"> & { equity?: EquityMeta; rsu?: RsuMeta; repayments?: ReceivableRepaymentRow[]; metal?: MetalMeta };
 export type Installment = Tables<"sip_installments">;
 export type Loan = Tables<"loans">;
 export type LoanEvent = Tables<"loan_events">;
@@ -61,7 +72,7 @@ export interface RawPortfolio {
 
 export type Category =
   | "mutual_fund" | "equity" | "rsu" | "epfo" | "ppf" | "nps" | "fd" | "life_policy"
-  | "real_estate" | "gold" | "cash" | "vehicle" | "private_equity" | "receivable";
+  | "real_estate" | "gold" | "silver" | "cash" | "vehicle" | "private_equity" | "receivable";
 
 export const CATEGORY_LABEL: Record<Category, string> = {
   mutual_fund: "Mutual Funds",
@@ -74,6 +85,7 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   life_policy: "Life Policies",
   real_estate: "Real Estate",
   gold: "Gold & SGBs",
+  silver: "Silver",
   cash: "Cash & Bank",
   vehicle: "Vehicles",
   private_equity: "Private Equity",
@@ -83,7 +95,7 @@ export const CATEGORY_LABEL: Record<Category, string> = {
 export const FINANCIAL: Category[] = ["mutual_fund", "equity", "rsu", "epfo", "fd", "ppf", "nps", "life_policy"];
 export const MARKET: Category[] = ["mutual_fund", "equity", "rsu"];
 export const GUARANTEED: Category[] = ["epfo", "ppf", "nps", "fd", "life_policy"];
-export const TANGIBLE: Category[] = ["real_estate", "gold", "cash", "vehicle", "private_equity", "receivable"];
+export const TANGIBLE: Category[] = ["real_estate", "gold", "silver", "cash", "vehicle", "private_equity", "receivable"];
 
 export const LOAN_KIND_LABEL: Record<string, string> = {
   home: "Home Loan",
@@ -173,6 +185,11 @@ export function valueHolding(h: Holding, installments: Installment[], today: str
       if (h.maturity_date) maturityValue = fdValue(n(h.amount), n(h.rate), yearsBetween(start, h.maturity_date));
       break;
     }
+    case "gold":
+    case "silver":
+      // Grams at today's rate when we have one; otherwise the value that was typed in.
+      value = h.metal && h.metal.pricePerGram ? metalValue(h.metal.grams, h.metal.fineness, h.metal.pricePerGram) : n(h.amount);
+      break;
     case "vehicle":
       value = n(h.amount) * (1 - n(h.rate) / 100) ** Math.max(0, yearsBetween(h.as_of, today));
       break;

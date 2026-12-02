@@ -214,12 +214,13 @@ function TangibleCard({ holdings, full }: { holdings: ValuedHolding[]; full: Fmt
   const { open } = useAppState();
   const realEstate = holdings.filter((h) => h.cat === "real_estate");
   const gold = holdings.filter((h) => h.cat === "gold");
+  const silver = holdings.filter((h) => h.cat === "silver");
   const cash = holdings.filter((h) => h.cat === "cash");
   const vehicles = holdings.filter((h) => h.cat === "vehicle");
   const pe = holdings.filter((h) => h.cat === "private_equity");
   const recv = holdings.filter((h) => h.cat === "receivable");
   const sum = (l: ValuedHolding[]) => l.reduce((s, h) => s + h.value, 0);
-  const empty = realEstate.length + gold.length + cash.length + vehicles.length + pe.length + recv.length === 0;
+  const empty = realEstate.length + gold.length + silver.length + cash.length + vehicles.length + pe.length + recv.length === 0;
 
   const Row = ({ id, title, sub, right, rightSub, emph }: { id: string; title: string; sub?: string; right: string; rightSub?: string; emph?: boolean }) => (
     <button type="button" onClick={() => open({ type: "asset", holdingId: id })} className="w-full text-left flex items-center py-2.5 hover:text-hi gap-3">
@@ -255,6 +256,7 @@ function TangibleCard({ holdings, full }: { holdings: ValuedHolding[]; full: Fmt
                 <Row key={h.id} id={h.id} title={h.name} sub={h.subtitle ?? "Market estimate"} right={full(h.value)} />
               ),
             )}
+            {silver.length > 0 ? <Row id={silver[0]!.id} title="Silver" sub={silver.map((g) => g.name).join(" + ")} right={full(sum(silver))} /> : null}
             {gold.length > 0 ? <Row id={gold[0]!.id} title="Gold & SGBs" sub={gold.map((g) => g.name.replace("Sovereign Gold Bonds", "SGB").replace(" physical gold", " physical")).join(" + ")} right={full(sum(gold))} /> : null}
             {cash.length > 0 ? <Row id={cash[0]!.id} title="Cash & Bank" sub={cash.map((c) => c.name).join(" + ")} right={full(sum(cash))} /> : null}
             {vehicles.map((h) => (

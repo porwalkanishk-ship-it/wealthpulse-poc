@@ -23,7 +23,7 @@ const BUCKETS = [
   { label: "Retirement & Debt", cats: ["epfo", "ppf", "nps", "life_policy"], dot: "bg-sky" },
   { label: "FDs", cats: ["fd"], dot: "bg-amber" },
   { label: "Real Estate", cats: ["real_estate"], dot: "bg-soft" },
-  { label: "Gold & Cash", cats: ["gold", "cash"], dot: "bg-dim" },
+  { label: "Gold, Silver & Cash", cats: ["gold", "silver", "cash"], dot: "bg-dim" },
   { label: "Private", cats: ["receivable", "private_equity", "vehicle"], dot: "bg-slate" },
 ];
 

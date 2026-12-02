@@ -21,3 +21,24 @@ describe("metals", () => {
     expect(metalValue(100, 925, 90)).toBe(Math.round((100 * 925 / 999) * 90));
   });
 });
+
+import { valueHolding, type Holding } from "@/lib/portfolio";
+
+describe("gold and silver holdings", () => {
+  const row = (over: Partial<Holding>) => ({ id: "x", category: "gold", name: "Ring", amount: 12345, as_of: "2026-12-01", quantity: 10, ...over }) as unknown as Holding;
+  it("values grams at the latest rate and purity", () => {
+    const h = row({ metal: { grams: 10, fineness: 916, pricePerGram: 12000, priceDate: "2026-12-02", source: "manual", stale: false } });
+    expect(valueHolding(h, [], "2026-12-02", 1).value).toBe(Math.round((10 * 916 / 999) * 12000));
+  });
+  it("falls back to the typed value when no rate exists", () => {
+    const h = row({ metal: { grams: 10, fineness: 916, pricePerGram: null, priceDate: null, source: null, stale: true } });
+    expect(valueHolding(h, [], "2026-12-02", 1).value).toBe(12345);
+  });
+  it("keeps old value-only rows (Sovereign Gold Bonds) unchanged", () => {
+    expect(valueHolding(row({ quantity: null }), [], "2026-12-02", 1).value).toBe(12345);
+  });
+  it("silver works the same way", () => {
+    const h = row({ category: "silver", metal: { grams: 500, fineness: 925, pricePerGram: 95, priceDate: "2026-12-02", source: "manual", stale: false } });
+    expect(valueHolding(h, [], "2026-12-02", 1).value).toBe(Math.round((500 * 925 / 999) * 95));
+  });
+});

@@ -6,6 +6,7 @@ import { Pencil } from "lucide-react";
 import { usePortfolio } from "@/lib/data";
 import { useMoney } from "@/lib/use-money";
 import { useAppState } from "@/lib/app-state";
+import { MetalRatesPanel } from "@/components/wp/MetalRates";
 import { daysBetween, fmtDayMonYear, fmtMonDayYear, ordinal } from "@/lib/dates";
 import { num } from "@/lib/format";
 import { CATEGORY_LABEL, GUARANTEED, type Category, type ValuedHolding } from "@/lib/portfolio";
@@ -79,7 +80,7 @@ function HoldingsPage() {
   const equities = h.filter((x) => x.cat === "equity");
   const rsus = h.filter((x) => x.cat === "rsu");
   const guaranteed = h.filter((x) => GUARANTEED.includes(x.cat));
-  const tangible = h.filter((x) => ["real_estate", "gold", "cash", "vehicle"].includes(x.cat));
+  const tangible = h.filter((x) => ["real_estate", "gold", "silver", "cash", "vehicle"].includes(x.cat));
   const priv = h.filter((x) => ["receivable", "private_equity"].includes(x.cat));
   const marketTotal = [...funds, ...equities, ...rsus].reduce((s, x) => s + x.value, 0);
   const navDate = lastSync?.navDate ?? funds.find((f) => f.nav_date)?.nav_date ?? null;
@@ -262,7 +263,12 @@ function HoldingsPage() {
               + Add
             </Btn>
           </PanelHeader>
-          <ListOrEmpty items={tangible} full={full} owner={owner} empty="Add property, gold, bank balances or vehicles." />
+          {tangible.some((x) => x.cat === "gold" || x.cat === "silver") ? (
+            <div className="px-4 pt-3">
+              <MetalRatesPanel />
+            </div>
+          ) : null}
+          <ListOrEmpty items={tangible} full={full} owner={owner} empty="Add property, gold, silver, bank balances or vehicles." />
         </Panel>
         <Panel id="private" className="scroll-mt-28">
           <PanelHeader title="Private Receivables & Equity">
@@ -338,7 +344,7 @@ function HoldingRow({ h, full, owner }: { h: ValuedHolding; full: Fmt; owner: Re
           {h.subtitle ? ` · ${h.subtitle}` : ""}
           {h.cat === "vehicle" && Number(h.rate) ? ` · −${Number(h.rate)}%/yr` : ""}
           {h.cat === "receivable" && Number(h.rate) ? ` · ${h.interest_type === "compound" ? `compound ${h.compounding_frequency ?? "annual"}` : "simple"} ${Number(h.rate)}%` : ""}
-          {` · ${manualAge(h.as_of)}`}
+          {h.metal ? ` · ${h.metal.grams} g${h.metal.fineness ? ` · ${h.metal.fineness} fine` : ""} · ${h.metal.pricePerGram ? `₹${h.metal.pricePerGram.toLocaleString("en-IN", { maximumFractionDigits: 0 })}/g as of ${fmtDayMonYear(h.metal.priceDate!)}${h.metal.stale ? " (old rate)" : ""}` : "no rate yet, enter today's rate"}` : ` · ${manualAge(h.as_of)}`}
         </div>
       </div>
       <div className="ml-auto text-right shrink-0">
