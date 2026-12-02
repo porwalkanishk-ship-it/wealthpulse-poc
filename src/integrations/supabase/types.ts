@@ -78,6 +78,34 @@ export type Database = {
           },
         ]
       }
+      commodity_prices: {
+        Row: {
+          currency: string
+          fetched_at: string
+          price: number
+          price_date: string
+          source: string
+          symbol: string
+        }
+        ComputedFields: never
+        Insert: {
+          currency: string
+          fetched_at?: string
+          price: number
+          price_date: string
+          source: string
+          symbol: string
+        }
+        Update: {
+          currency?: string
+          fetched_at?: string
+          price?: number
+          price_date?: string
+          source?: string
+          symbol?: string
+        }
+        Relationships: []
+      }
       equity_holdings: {
         Row: {
           avg_buy_price: number | null
@@ -158,6 +186,7 @@ export type Database = {
           premium: number | null
           prev_nav: number | null
           price_currency: string
+          purity_fineness: number | null
           quantity: number | null
           rate: number | null
           scheme_code: string | null
@@ -201,6 +230,7 @@ export type Database = {
           premium?: number | null
           prev_nav?: number | null
           price_currency?: string
+          purity_fineness?: number | null
           quantity?: number | null
           rate?: number | null
           scheme_code?: string | null
@@ -243,6 +273,7 @@ export type Database = {
           premium?: number | null
           prev_nav?: number | null
           price_currency?: string
+          purity_fineness?: number | null
           quantity?: number | null
           rate?: number | null
           scheme_code?: string | null
@@ -1242,6 +1273,23 @@ export type Database = {
           to: "securities"
           isOneToOne: false
           isSetofReturn: true
+        }
+      }
+      set_metal_rate: {
+        Args: { _price: number; _symbol: string }
+        Returns: {
+          currency: string
+          fetched_at: string
+          price: number
+          price_date: string
+          source: string
+          symbol: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "commodity_prices"
+          isOneToOne: true
+          isSetofReturn: false
         }
       }
     }
