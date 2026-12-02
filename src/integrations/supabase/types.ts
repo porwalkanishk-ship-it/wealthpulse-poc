@@ -20,6 +20,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -44,6 +45,7 @@ export type Database = {
           statement_to: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           funds_count?: number
           id?: string
@@ -89,6 +91,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           avg_buy_price?: number | null
           created_at?: string
@@ -173,6 +176,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           as_of?: string
@@ -281,6 +285,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           household_id: string
           joined_at?: string
@@ -311,6 +316,7 @@ export type Database = {
           invite_code: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_currency?: string
@@ -343,6 +349,7 @@ export type Database = {
           requester_user_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           claim_completed_at?: string | null
           claim_profile_id?: string | null
@@ -403,6 +410,7 @@ export type Database = {
           owner_profile_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           created_at?: string
@@ -463,6 +471,7 @@ export type Database = {
           rate_type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_ref?: string | null
           as_of?: string
@@ -517,6 +526,7 @@ export type Database = {
           sort: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -548,6 +558,7 @@ export type Database = {
           units: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           balance_units?: number | null
@@ -599,6 +610,7 @@ export type Database = {
           dedupe_key: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dedupe_key: string
@@ -623,6 +635,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -664,6 +677,7 @@ export type Database = {
           premium: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cover?: number
           created_at?: string
@@ -718,6 +732,7 @@ export type Database = {
           owner_user_id: string | null
           relationship: string
         }
+        ComputedFields: never
         Insert: {
           base_currency?: string
           country?: string | null
@@ -751,6 +766,7 @@ export type Database = {
           note: string | null
           repayment_date: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -791,7 +807,7 @@ export type Database = {
           manual_price_currency: string | null
           manual_price_date: string | null
           owner_profile_id: string
-          preset_config: Json
+          preset_config: NonNullable<Json>
           security_id: string | null
           total_shares: number
           updated_at: string
@@ -799,6 +815,7 @@ export type Database = {
           vesting_type: string
           withholding_pct: number
         }
+        ComputedFields: never
         Insert: {
           company_name: string
           created_at?: string
@@ -812,7 +829,7 @@ export type Database = {
           manual_price_currency?: string | null
           manual_price_date?: string | null
           owner_profile_id: string
-          preset_config?: Json
+          preset_config?: NonNullable<Json>
           security_id?: string | null
           total_shares: number
           updated_at?: string
@@ -833,7 +850,7 @@ export type Database = {
           manual_price_currency?: string | null
           manual_price_date?: string | null
           owner_profile_id?: string
-          preset_config?: Json
+          preset_config?: NonNullable<Json>
           security_id?: string | null
           total_shares?: number
           updated_at?: string
@@ -871,6 +888,7 @@ export type Database = {
           status: string
           vest_date: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           delivered_shares?: number | null
@@ -918,6 +936,7 @@ export type Database = {
           type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           country: string
@@ -954,6 +973,7 @@ export type Database = {
           security_id: string
           source: string
         }
+        ComputedFields: never
         Insert: {
           close: number
           currency: string
@@ -997,6 +1017,7 @@ export type Database = {
           units: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -1051,6 +1072,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           email_notifications?: boolean
           email_unsubscribe_token?: string
@@ -1117,20 +1139,29 @@ export type Database = {
       can_write_rsu_grant: { Args: { _grant_id: string }; Returns: boolean }
       cancel_join_request: { Args: { _request_id: string }; Returns: undefined }
       cas_next_import_date: { Args: { _profile_id: string }; Returns: string }
-      check_cas_reminders: { Args: never; Returns: number }
+      check_cas_reminders: { Args: Record<PropertyKey, never>; Returns: number }
       check_cas_reminders_for: { Args: { _user: string }; Returns: number }
-      check_renewal_notifications: { Args: never; Returns: number }
+      check_renewal_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       check_renewal_notifications_for: {
         Args: { _user: string }
         Returns: number
       }
-      check_rsu_notifications: { Args: never; Returns: number }
+      check_rsu_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       check_rsu_notifications_for: { Args: { _user: string }; Returns: number }
       complete_onboarding: {
         Args: { _base_currency: string; _country: string; _full_name: string }
         Returns: string
       }
-      consume_cas_ai_call: { Args: never; Returns: boolean }
+      consume_cas_ai_call: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       create_household: { Args: { _name: string }; Returns: string }
       decide_claim: {
         Args: { _approve: boolean; _request_id: string }
@@ -1140,9 +1171,9 @@ export type Database = {
         Args: { _approve: boolean; _request_id: string }
         Returns: undefined
       }
-      delete_my_data: { Args: never; Returns: Json }
-      gen_invite_code: { Args: never; Returns: string }
-      get_invite_code: { Args: never; Returns: string }
+      delete_my_data: { Args: Record<PropertyKey, never>; Returns: Json }
+      gen_invite_code: { Args: Record<PropertyKey, never>; Returns: string }
+      get_invite_code: { Args: Record<PropertyKey, never>; Returns: string }
       import_cas: {
         Args: { _profile_id: string; _statement: Json }
         Returns: Json
@@ -1151,7 +1182,7 @@ export type Database = {
       is_household_member: { Args: { _household_id: string }; Returns: boolean }
       is_profile_creator: { Args: { _profile_id: string }; Returns: boolean }
       latest_security_prices: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           close: number
           currency: string
@@ -1168,9 +1199,9 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      leave_household: { Args: never; Returns: undefined }
+      leave_household: { Args: Record<PropertyKey, never>; Returns: undefined }
       lookup_household: { Args: { _code: string }; Returns: Json }
-      my_household_id: { Args: never; Returns: string }
+      my_household_id: { Args: Record<PropertyKey, never>; Returns: string }
       normalize_company_name: { Args: { _name: string }; Returns: string }
       profile_household_id: { Args: { _profile_id: string }; Returns: string }
       record_prepayment: {
@@ -1187,8 +1218,11 @@ export type Database = {
         Args: { _claim_profile_id: string; _code: string; _consent: boolean }
         Returns: string
       }
-      rotate_invite_code: { Args: never; Returns: string }
-      run_daily_notifications: { Args: never; Returns: number }
+      rotate_invite_code: { Args: Record<PropertyKey, never>; Returns: string }
+      run_daily_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       search_securities: {
         Args: { _limit?: number; _q: string }
         Returns: {
