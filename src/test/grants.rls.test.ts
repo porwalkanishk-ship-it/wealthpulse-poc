@@ -41,6 +41,17 @@ describe.skipIf(!enabled)("table grants (database)", () => {
     expect(error?.code).toBe("42501");
   });
 
+  it("shared market reference lists require sign-in and remain readable after sign-in", async () => {
+    const anon = createClient<Database>(url ?? "", anonKey ?? "", opts);
+    expect((await anon.from("securities").select("id").limit(1)).error?.code).toBe("42501");
+    expect((await anon.from("security_prices").select("security_id").limit(1)).error?.code).toBe("42501");
+    expect((await anon.from("commodity_prices").select("symbol").limit(1)).error?.code).toBe("42501");
+
+    expect((await user.from("securities").select("id").limit(1)).error).toBeNull();
+    expect((await user.from("security_prices").select("security_id").limit(1)).error).toBeNull();
+    expect((await user.from("commodity_prices").select("symbol").limit(1)).error).toBeNull();
+  });
+
   it("a signed-in user can read but not write or truncate securities", async () => {
     expect((await user.from("securities").select("id").limit(1)).error).toBeNull();
     const ins = await user.from("securities").insert({ symbol: `GR${stamp}`, name: "x", exchange: `GR${stamp}`, country: "IN", currency: "INR" });
