@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseNseEquityList, parseSecTickers, searchRank, searchSecurities } from "@/lib/securities";
+import { parseNseEquityList, parseSecTickers, searchRank, searchSecurities, shouldRefreshReferenceFeed } from "@/lib/securities";
 import { isStalePrice, possibleCorporateAction, tradingDaysBetween } from "@/lib/price-rules";
 import { parseBhavcopy, toIsoDate } from "@/lib/prices/nse-bhavcopy";
 import { createTwelveDataAdapter, parseTwelveDataQuotes } from "@/lib/prices/twelve-data";
@@ -20,6 +20,17 @@ describe("security search", () => {
   });
   it("returns nothing for an empty query", () => {
     expect(searchSecurities(list, "  ")).toEqual([]);
+  });
+});
+
+describe("market reference refresh timing", () => {
+  const now = Date.parse("2026-12-17T00:00:00Z");
+  it("refreshes a feed with no previously loaded rows", () => {
+    expect(shouldRefreshReferenceFeed(null, now)).toBe(true);
+  });
+  it("keeps each feed fresh for a week and refreshes it once a week has elapsed", () => {
+    expect(shouldRefreshReferenceFeed(new Date(now - 6 * 86_400_000).toISOString(), now)).toBe(false);
+    expect(shouldRefreshReferenceFeed(new Date(now - 7 * 86_400_000).toISOString(), now)).toBe(true);
   });
 });
 

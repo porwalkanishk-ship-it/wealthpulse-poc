@@ -69,7 +69,7 @@ export function SecurityPicker({ value, onPick }: { value: FoundSecurity | null;
         </div>
       ) : q.trim().length >= 2 ? (
         <p className="text-[12px] text-mut">
-          {empty ? "The company list hasn't been loaded yet. Close this and press Refresh on the Holdings page, then try again." : "No match. Try the stock symbol."}
+          {empty ? "The company list hasn't been loaded yet. Close this and press Refresh on the Holdings page, then try again." : "No match. Try the stock symbol. If this is a NYSE or Nasdaq company, the SEC contact email must be configured in Project Settings → Secrets; then press Refresh."}
         </p>
       ) : null}
     </div>

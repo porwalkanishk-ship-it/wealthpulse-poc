@@ -10,6 +10,15 @@ export interface SecurityLite {
   isin: string | null;
 }
 
+const REFERENCE_FEED_REFRESH_MS = 7 * 86_400_000;
+
+/** Each market feed has its own weekly refresh clock; a missing/invalid timestamp is stale. */
+export function shouldRefreshReferenceFeed(lastUpdatedAt: string | null | undefined, now = Date.now()): boolean {
+  if (!lastUpdatedAt) return true;
+  const updatedAt = Date.parse(lastUpdatedAt);
+  return !Number.isFinite(updatedAt) || now - updatedAt >= REFERENCE_FEED_REFRESH_MS;
+}
+
 /** Lower rank is better. Prefix matches come first, then word-start, then anywhere. */
 export function searchRank(s: Pick<SecurityLite, "symbol" | "name">, q: string): number | null {
   const query = q.trim().toLowerCase();

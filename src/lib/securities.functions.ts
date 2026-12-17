@@ -3,11 +3,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createNseAdapter } from "./prices/nse-bhavcopy";
 import { createTwelveDataAdapter } from "./prices/twelve-data";
 import type { PriceQuote } from "./prices/types";
-import { parseNseEquityList, parseSecTickers, type SecurityLite } from "./securities";
+import { parseNseEquityList, parseSecTickers, shouldRefreshReferenceFeed, type SecurityLite } from "./securities";
 import { todayIST } from "./dates";
 
 const NSE_UA = "Mozilla/5.0 (compatible; WealthPulse-POC)";
-const WEEK_MS = 7 * 86_400_000;
 
 async function fetchText(url: string, headers: Record<string, string> = {}): Promise<string | null> {
   const res = await fetch(url, { headers: { "User-Agent": NSE_UA, ...headers } });
@@ -35,30 +34,38 @@ export const refreshSecurities = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: newest } = await supabaseAdmin.from("securities").select("updated_at").order("updated_at", { ascending: false }).limit(1);
-    const last = newest?.[0]?.updated_at ? new Date(newest[0].updated_at).getTime() : 0;
-    if (Date.now() - last < WEEK_MS) return { skipped: true as const, nse: 0, us: 0, warnings: [] as string[] };
+    const [{ data: newestNse }, { data: newestUs }] = await Promise.all([
+      supabaseAdmin.from("securities").select("updated_at").eq("exchange", "NSE").order("updated_at", { ascending: false }).limit(1),
+      supabaseAdmin.from("securities").select("updated_at").in("exchange", ["NYSE", "NASDAQ"]).order("updated_at", { ascending: false }).limit(1),
+    ]);
+    const refreshNse = shouldRefreshReferenceFeed(newestNse?.[0]?.updated_at);
+    const refreshUs = shouldRefreshReferenceFeed(newestUs?.[0]?.updated_at);
+    if (!refreshNse && !refreshUs) return { skipped: true as const, nse: 0, us: 0, warnings: [] as string[] };
 
     const warnings: string[] = [];
     let nse = 0;
     let us = 0;
-    try {
-      const csv = await fetchText("https://archives.nseindia.com/content/equities/EQUITY_L.csv");
-      if (csv) nse = await upsertSecurities(parseNseEquityList(csv));
-      else warnings.push("Couldn't download the NSE company list");
-    } catch (e) {
-      warnings.push(`NSE list: ${e instanceof Error ? e.message : "failed"}`);
-    }
-    const contact = process.env["SEC_CONTACT_EMAIL"];
-    if (!contact) {
-      warnings.push("US companies not loaded: add the SEC_CONTACT_EMAIL secret (the SEC requires a contact in the request)");
-    } else {
+    if (refreshNse) {
       try {
-        const res = await fetch("https://www.sec.gov/files/company_tickers_exchange.json", { headers: { "User-Agent": `WealthPulse-POC ${contact}`, Accept: "application/json" } });
-        if (res.ok) us = await upsertSecurities(parseSecTickers(await res.json()));
-        else warnings.push("Couldn't download the SEC company list");
+        const csv = await fetchText("https://archives.nseindia.com/content/equities/EQUITY_L.csv");
+        if (csv) nse = await upsertSecurities(parseNseEquityList(csv));
+        else warnings.push("Couldn't download the NSE company list");
       } catch (e) {
-        warnings.push(`SEC list: ${e instanceof Error ? e.message : "failed"}`);
+        warnings.push(`NSE list: ${e instanceof Error ? e.message : "failed"}`);
+      }
+    }
+    if (refreshUs) {
+      const contact = process.env["SEC_CONTACT_EMAIL"];
+      if (!contact) {
+        warnings.push("US companies not loaded: add the SEC_CONTACT_EMAIL secret (the SEC requires a contact in the request)");
+      } else {
+        try {
+          const res = await fetch("https://www.sec.gov/files/company_tickers_exchange.json", { headers: { "User-Agent": `WealthPulse-POC ${contact}`, Accept: "application/json" } });
+          if (res.ok) us = await upsertSecurities(parseSecTickers(await res.json()));
+          else warnings.push("Couldn't download the SEC company list");
+        } catch (e) {
+          warnings.push(`SEC list: ${e instanceof Error ? e.message : "failed"}`);
+        }
       }
     }
     return { skipped: false as const, nse, us, warnings };
